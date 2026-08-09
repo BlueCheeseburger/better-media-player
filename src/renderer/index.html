@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:;" />
+  <title>QuickTime Player</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Titlebar -->
+  <div id="titlebar">
+    <div class="tb-spacer"></div>
+    <div id="tb-title">QuickTime Player</div>
+    <div class="tb-controls">
+      <button class="tb-btn" id="tb-min" title="Minimize"><svg viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6"/></svg></button>
+      <button class="tb-btn" id="tb-max" title="Maximize"><svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7"/></svg></button>
+      <button class="tb-btn tb-close" id="tb-close" title="Close"><svg viewBox="0 0 12 12"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Video -->
+  <div id="stage">
+    <canvas id="video"></canvas>
+
+    <!-- Controls overlay -->
+    <div id="controls">
+      <!-- Single glass control bar: transport + scrubber -->
+      <div class="glass controlbar" id="controlbar">
+        <span class="glass-warp"></span>
+        <div class="cb-inner">
+          <div class="cb-transport">
+            <button class="ctl" id="btn-mute" title="Mute"></button>
+            <input type="range" id="volume" class="vol" min="0" max="1" step="0.01" value="1" />
+            <div class="cb-mid">
+              <button class="ctl" id="btn-rewind" title="Rewind 10s"></button>
+              <button class="ctl ctl-play" id="btn-play" title="Play"></button>
+              <button class="ctl" id="btn-ff" title="Forward 10s"></button>
+            </div>
+            <button class="ctl" id="btn-trim" title="Trim"></button>
+            <button class="ctl" id="btn-overflow" title="More"></button>
+          </div>
+          <div class="cb-scrub">
+            <span class="time" id="time-cur">0:00</span>
+            <div class="track" id="track">
+              <div class="track-played" id="track-played"></div>
+              <div class="trim-region" id="trim-region" hidden></div>
+              <div class="trim-handle" id="trim-in" hidden></div>
+              <div class="trim-handle" id="trim-out" hidden></div>
+              <div class="track-knob" id="track-knob"></div>
+            </div>
+            <span class="time" id="time-dur">0:00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trim toolbar -->
+      <div class="glass trimbar" id="trimbar" hidden>
+        <span class="glass-warp"></span>
+        <div class="trim-content">
+          <label>In <input type="text" id="trim-in-time" class="ts" value="0:00.000" /></label>
+          <label>Out <input type="text" id="trim-out-time" class="ts" value="0:00.000" /></label>
+          <div class="seg">
+            <button class="seg-btn active" id="mode-copy" title="Instant, snaps start to nearest keyframe">Lossless</button>
+            <button class="seg-btn" id="mode-encode" title="Exact cut, re-encodes with NVENC">Frame-exact</button>
+          </div>
+          <button class="btn-primary" id="trim-apply">Save Trim…</button>
+          <button class="btn-ghost" id="trim-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Overflow menu -->
+    <div class="glass menu" id="overflow-menu" hidden>
+      <span class="glass-warp"></span>
+      <div class="menu-content">
+        <div class="menu-item has-sub" id="mi-speed">
+          <span>Playback Speed</span><span class="chev">›</span>
+          <div class="glass submenu" id="speed-sub">
+            <span class="glass-warp"></span>
+            <div class="menu-content" id="speed-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right-click context menu -->
+    <div class="glass menu ctxmenu" id="ctxmenu" hidden>
+      <span class="glass-warp"></span>
+      <div class="menu-content" id="ctx-content"></div>
+    </div>
+  </div>
+
+  <!-- Fast picker overlay -->
+  <div id="picker" hidden>
+    <div class="glass picker-panel">
+      <span class="glass-warp"></span>
+      <div class="picker-content">
+        <div class="picker-head">
+          <div class="picker-title">Open a recording</div>
+          <div class="picker-dir" id="picker-dir"></div>
+          <button class="btn-ghost" id="picker-browse">Browse…</button>
+          <button class="btn-ghost" id="picker-close" title="Close (Esc)" hidden>✕</button>
+        </div>
+        <div class="picker-cols">
+          <div class="col-name sortable" data-sort="name">Name</div>
+          <div class="col-date sortable" data-sort="mtimeMs">Modified</div>
+          <div class="col-size sortable" data-sort="size">Size</div>
+        </div>
+        <div class="picker-list" id="picker-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / save dialog -->
+  <div id="save-modal" hidden>
+    <div class="glass modal-panel">
+      <span class="glass-warp"></span>
+      <div class="modal-content">
+        <div class="modal-title" id="save-title">Save trimmed clip</div>
+        <div class="modal-sub" id="save-sub"></div>
+        <div class="folder-choices">
+          <!-- data-folder is filled in at runtime from the user's home dir -->
+          <button class="folder-btn" id="folder-videos">Videos</button>
+          <button class="folder-btn" id="folder-clips">ARB Clips</button>
+          <button class="folder-btn" id="folder-other">Other folder…</button>
+        </div>
+        <div class="modal-row">
+          <input type="text" id="save-name" class="ts wide" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn-ghost" id="save-cancel">Cancel</button>
+          <button class="btn-primary" id="save-go">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress toast -->
+  <div id="toast" hidden>
+    <div class="glass toast-panel">
+      <span class="glass-warp"></span>
+      <div class="toast-content">
+        <div class="toast-label" id="toast-label">Exporting…</div>
+        <div class="toast-bar"><div class="toast-fill" id="toast-fill"></div></div>
+        <button class="btn-ghost" id="toast-cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <svg id="glass-defs" width="0" height="0" aria-hidden="true"></svg>
+
+  <script src="displacement-maps.js"></script>
+  <script src="glass.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "quicktime-player",
+  "version": "1.0.0",
+  "description": "QuickTime-style native video player for Windows with Liquid Glass controls",
+  "main": "src/main/main.js",
+  "author": "",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "register": "powershell -ExecutionPolicy Bypass -File scripts/register.ps1",
+    "unregister": "powershell -ExecutionPolicy Bypass -File scripts/register.ps1 -Unregister"
+  },
+  "devDependencies": {
+    "electron": "^43.3.0"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.log
+
+# Debug artifacts produced by QTP_DEBUG / QTP_TEST
+shot.png
+test-script.js
+test-result.json
+renderer-debug.log
+main-debug.log
+win-ca-bundle.pem
